@@ -3,6 +3,11 @@
 Full release notes for every version are on
 [GitHub Releases](https://github.com/getditto/vsc-es/releases).
 
+## 0.96.3
+
+- Bundles Ditto SDK `5.3.0-rc.3`.
+- Updates dependencies used by the embedded MCP server to address security advisories.
+
 ## 0.96.2
 
 - Smaller extension package: it now contains only the files the extension

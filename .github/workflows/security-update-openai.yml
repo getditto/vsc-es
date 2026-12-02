@@ -34,7 +34,7 @@ permissions:
   pull-requests: write
 jobs:
   forward-to-sec-tools-public:
-    uses: getditto/sec-tools-public/.github/workflows/security-update-openai.yml@main
+    uses: getditto/sec-tools-public/.github/workflows/security-update-openai.yml@a7bf06a662683f43b7864ca7c9a62eab59b35fb3
     with:
       ecosystem: ${{ inputs.ecosystem }}
       alerts: ${{ inputs.alerts }}
