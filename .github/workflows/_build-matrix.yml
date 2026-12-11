@@ -65,15 +65,25 @@ jobs:
         run: npm run package
 
       - name: Sanity-check VSIX contains exactly one native binary
-        shell: bash
+        shell: python
+        env:
+          TARGET: ${{ matrix.target }}
         run: |
-          COUNT=$(unzip -l ./*.vsix \
-            | awk '/extension\/node_modules\/@dittolive\/ditto\/node\/ditto\..*\.node$/{c++} END{print c+0}')
-          if [ "$COUNT" != "1" ]; then
-            echo "Expected 1 native binary in VSIX, got $COUNT"
-            unzip -l ./*.vsix | grep "\.node$" || true
-            exit 1
-          fi
+          import os
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          packages = list(Path.cwd().glob("*.vsix"))
+          if len(packages) != 1:
+              raise SystemExit(f"Expected one VSIX, found {len(packages)}")
+
+          directory = "extension/node_modules/@dittolive/ditto/node/"
+          expected = f"{directory}ditto.{os.environ['TARGET']}.node"
+          with ZipFile(packages[0]) as archive:
+              binaries = [name for name in archive.namelist()
+                          if name.startswith(directory) and name.endswith(".node")]
+          if binaries != [expected]:
+              raise SystemExit(f"Expected only {expected}, found {binaries}")
 
       - name: Upload VSIX artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
