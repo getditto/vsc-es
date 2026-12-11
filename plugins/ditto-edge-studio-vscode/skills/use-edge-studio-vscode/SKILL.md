@@ -64,7 +64,7 @@ Use the Ditto Edge Studio **VS Code extension** MCP server to query and manage t
 ### Subscriptions & observers (definitions persist; live only while that connection is active)
 | Tool | Arguments | Notes |
 |---|---|---|
-| `list_subscriptions` / `add_subscription` / `remove_subscription` | `database?` targets another registered connection; add takes `{name, query}`; remove `{id}` | SELECT-only. Adds register live on the active target. |
+| `list_subscriptions` / `add_subscription` / `remove_subscription` | Add takes `{name, query, priority?}` and remove takes `{id}`. Use `database?` to target another registered connection. | SELECT-only. Adds register live on the active target. Priority is `High`, `Normal` (default), `Low`, or `Bulk`. |
 | `list_observers` / `add_observer` / `remove_observer` | same shapes | Definitions only. |
 | `watch_query` | `query`, `duration_ms?`≤30000, `max_events?`≤100, `max_rows_per_event?`≤200 | Bounded live capture with diff arrays; auto-cancels. **First event = the full initial result set** (all "insertions"), not a change. Loop it for "wait until X changes". |
 

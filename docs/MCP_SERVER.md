@@ -202,7 +202,7 @@ target connection is active. All four CRUD tools accept `database`
 
 | Tool | Notes |
 | --- | --- |
-| `list_subscriptions` / `add_subscription` `{name, query, database?}` / `remove_subscription` `{id, database?}` | SELECT-only. Adds register live when the target is active. |
+| `list_subscriptions` / `add_subscription` `{name, query, priority?, database?}` / `remove_subscription` `{id, database?}` | SELECT-only. Adds register live when the target is active. Priority is `High`, `Normal` (default), `Low`, or `Bulk`. |
 | `list_observers` / `add_observer` `{name, query, database?}` / `remove_observer` `{id, database?}` | Definitions only — activation stays a panel action. |
 | `watch_query` `{query, duration_ms?, max_events?, max_rows_per_event?}` | Bounded live capture (≤30 s): change events with diff arrays + capped rows, then auto-cancel. First event = the full initial result set. Use in a loop for "wait until X changes". |
 

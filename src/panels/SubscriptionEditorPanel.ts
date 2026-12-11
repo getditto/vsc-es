@@ -3,6 +3,7 @@ import { panelHtml, autoRevealInspectorOnce, webviewMessageHandler } from './web
 import type { SubscriptionStore } from '../storage/SubscriptionStore.js';
 import type { DittoManager } from '../ditto/DittoManager.js';
 import type { StoredSubscription } from '../models/DittoConfig.js';
+import { DEFAULT_SUBSCRIPTION_PRIORITY, isSubscriptionPriority } from '../models/subscription-priority.js';
 import type { SubIn, SubOut } from '../ipc/messages.js';
 import type { Logger } from '../logging/types.js';
 import type { InspectorController } from '../inspector/InspectorController.js';
@@ -99,7 +100,8 @@ export class SubscriptionEditorPanel {
       type: 'sub.init',
       id: existing?.id,
       name: existing?.name ?? '',
-      query: existing?.query ?? ''
+      query: existing?.query ?? '',
+      priority: existing?.priority ?? DEFAULT_SUBSCRIPTION_PRIORITY,
     };
     this.panel.webview.postMessage(payload);
   }
@@ -111,14 +113,20 @@ export class SubscriptionEditorPanel {
         vscode.window.showErrorMessage('Name and query are required.');
         return;
       }
+      const priority = msg.priority === undefined ? DEFAULT_SUBSCRIPTION_PRIORITY : msg.priority;
+      if (!isSubscriptionPriority(priority)) {
+        vscode.window.showErrorMessage('Choose a valid subscription priority.');
+        return;
+      }
       const sub: StoredSubscription = {
         id: msg.id ?? randomId(16),
         name: msg.name.trim(),
-        query: msg.query.trim()
+        query: msg.query.trim(),
+        priority,
       };
       await this.subs.save(this.databaseId, sub);
 
-      // If active, register/replace with the SDK (Task 16 wires retrofit).
+      // If active, replace the live subscription with the saved definition.
       // The CollectionsRepository's live __collections observer picks
       // up any new collection automatically as data syncs in — no
       // manual refresh wiring needed here.
@@ -129,7 +137,7 @@ export class SubscriptionEditorPanel {
         // to the wrapper's "Save subscription failed" — say what actually
         // happened: stored now, live after a fix + reconnect.
         try {
-          this.manager.registerSubscription(sub.id, sub.query);
+          this.manager.registerSubscription(sub.id, sub.query, priority);
         } catch (err) {
           const message = err instanceof Error ? err.message : String(err);
           this.logger.error('Saved subscription but registration failed', { err: message });

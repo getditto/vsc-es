@@ -1,4 +1,5 @@
 import { detectPlatform, transportSupportFor } from '../util/platform.js';
+import type { SubscriptionPriority } from './subscription-priority.js';
 
 type AuthMode = 'server' | 'smallPeersOnly';
 
@@ -136,6 +137,8 @@ export interface StoredSubscription {
   id: string;
   name: string;
   query: string;
+  /** Older definitions and server imports use Normal when this is absent. */
+  priority?: SubscriptionPriority;
 }
 
 // ─── v2 typed presence model ─────────────────────────────────

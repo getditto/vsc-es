@@ -35,7 +35,11 @@ export class ThemeColor {
 }
 
 export class MarkdownString {
-  appendCodeblock(_value, _language) { return this; }
+  constructor(value = '') { this.value = value; }
+  appendCodeblock(value, language = '') {
+    this.value += `\n\n\`\`\`${language}\n${value}\n\`\`\`\n`;
+    return this;
+  }
 }
 
 export class Disposable {

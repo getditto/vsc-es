@@ -64,8 +64,8 @@ SELECT * FROM messages WHERE roomId = 'team-engineering'
 ## Creating and managing subscriptions in this extension
 
 The tree shows a **Subscriptions** parent node under each connected
-database. Expand it to see your saved subscriptions; each row shows
-the subscription's name and (when expanded) its DQL body.
+database. Hover over a subscription's priority icon to see its sync priority
+and DQL query. Expand the row to see the query inline.
 
 ### Create a new subscription
 
@@ -73,9 +73,7 @@ Click the **+** icon that appears on the **Subscriptions** row when
 you hover. If your connection has both an HTTP API URL **and** an HTTP
 API key set, the menu offers two choices:
 
-- **New Subscription…** — a form that asks for a name and a DQL
-  query. The name is just a label for the tree; the query is what
-  drives the sync.
+- **New Subscription…** opens a form with a name, sync priority, and DQL query.
 - **Import from Server…** — pulls every subscription known to your
   Ditto Server (via `SELECT * FROM __small_peer_info` over the REST
   API), filters out the ones you've already imported and any system
@@ -90,12 +88,27 @@ You can also invoke either flow from the Command Palette:
 
 - **Ditto: Import Subscriptions from Server…**
 
+### Choose a sync priority
+
+Peers favor sending changes from higher-priority subscriptions to this device.
+
+| Priority | When to use |
+|----------|-------------|
+| High | Data needed for an immediate task |
+| Normal | Typical application data |
+| Low | Background data that can wait |
+| Bulk | Large historical or analytical data that can wait behind other changes |
+
+Normal is the default for new, imported, and previously saved subscriptions.
+When a document matches multiple subscriptions, it may arrive through a
+higher-priority subscription. [Ditto SDK subscription priority](https://docs.ditto.live/sdk/latest/sync/subscription-priority)
+
 ### Edit a subscription
 
 Click the subscription's row in the tree. The form opens preloaded
-with the current name and query. Save replaces the existing entry —
-the in-memory subscription is cancelled and re-registered with the
-SDK so the new query takes effect immediately.
+with the current name, priority, and query. Saving on an active connection
+re-registers the subscription so the new priority and query take effect
+immediately.
 
 You can also click the chevron next to a subscription to expand it
 inline and read the query body without opening the editor.

@@ -29,6 +29,7 @@ import type {
   LocalPeerInfo,
   SdkLogLevel,
 } from '../models/DittoConfig.js';
+import { DEFAULT_SUBSCRIPTION_PRIORITY, type SubscriptionPriority } from '../models/subscription-priority.js';
 import type { DatabaseStatus } from '../tree/DatabaseTreeProvider.js';
 import { mergePeerList, metadataKeyCount, parseSyncStatusRow, type SyncStatusRow } from './peer-info.js';
 import type { Logger } from '../logging/types.js';
@@ -406,8 +407,7 @@ export class DittoManager {
       // Re-register persisted subscriptions
       for (const sub of initialSubs) {
         try {
-          const handle = ditto.sync.registerSubscription(sub.query);
-          this.session.subscriptionHandles.set(sub.id, handle);
+          this.registerSubscription(sub.id, sub.query, sub.priority);
         } catch (err) {
           this.log.warn('Subscription register failed', { name: sub.name, err: err instanceof Error ? err.message : String(err) });
         }
@@ -554,10 +554,10 @@ export class DittoManager {
     return 'active';
   }
 
-  registerSubscription(subId: string, query: string) {
+  registerSubscription(subId: string, query: string, priority: SubscriptionPriority = DEFAULT_SUBSCRIPTION_PRIORITY) {
     if (!this.session) { return; }
     if (this.session.subscriptionHandles.has(subId)) { return; }
-    const handle = this.session.ditto.sync.registerSubscription(query);
+    const handle = this.session.ditto.sync.registerSubscription(query, undefined, { priority });
     this.session.subscriptionHandles.set(subId, handle);
   }
 

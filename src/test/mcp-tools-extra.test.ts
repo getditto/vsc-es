@@ -196,12 +196,13 @@ test('subscriptions: list defaults to active; add registers live only for the ac
   });
 
   const added = obj(await find(subscriptionTools, 'add_subscription').handler(bundle.ctx, {
-    name: 'Pending tasks', query: 'SELECT * FROM tasks WHERE done = false',
+    name: 'Pending tasks', query: 'SELECT * FROM tasks WHERE done = false', priority: 'High',
   }));
   const subId = (added.subscription as Record<string, unknown>).id as string;
   assert.ok(subId);
-  assert.deepEqual(bundle.manager.state.registeredSubscriptions.map(s => s.query), ['SELECT * FROM tasks WHERE done = false'],
-    'active target registers live');
+  assert.deepEqual(bundle.manager.state.registeredSubscriptions, [
+    { id: subId, query: 'SELECT * FROM tasks WHERE done = false', priority: 'High' },
+  ], 'active target registers live with the requested priority');
 
   // Stage one on the inactive other connection via explicit name.
   const addedOther = obj(await find(subscriptionTools, 'add_subscription').handler(bundle.ctx, {
@@ -211,7 +212,8 @@ test('subscriptions: list defaults to active; add registers live only for the ac
   assert.equal(bundle.manager.state.registeredSubscriptions.length, 1, 'inactive target persists only');
 
   let listed = obj(await find(subscriptionTools, 'list_subscriptions').handler(bundle.ctx, {}));
-  assert.equal((listed.subscriptions as unknown[]).length, 1);
+  assert.deepEqual(listed.subscriptions, [added.subscription]);
+  assert.equal((listed.subscriptions as [{ priority: string }])[0].priority, 'High');
   assert.equal(listed.activeHere, true);
   listed = obj(await find(subscriptionTools, 'list_subscriptions').handler(bundle.ctx, { database: 'cfg-2' }));
   assert.equal((listed.subscriptions as unknown[]).length, 1);
