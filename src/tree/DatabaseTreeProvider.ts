@@ -5,8 +5,15 @@ import type { ObserverStore } from '../storage/ObserverStore.js';
 import type { DatabaseTreeNode } from './DatabaseTreeItem.js';
 import type { LifecycleState } from '../ditto/lifecycle-state.js';
 import type { DittoCollection } from '../models/DittoCollection.js';
-import { DEFAULT_SUBSCRIPTION_PRIORITY } from '../models/subscription-priority.js';
+import { DEFAULT_SUBSCRIPTION_PRIORITY, type SubscriptionPriority } from '../models/subscription-priority.js';
 import { describeIndexKeys } from '../ditto/index-builder.js';
+
+const SUBSCRIPTION_PRIORITY_ICONS: Record<SubscriptionPriority, string> = {
+  High: 'arrow-up',
+  Normal: 'pulse',
+  Low: 'arrow-down',
+  Bulk: 'archive',
+};
 
 /**
  * Build a `TreeItemLabel` whose count portion is wrapped in
@@ -363,12 +370,11 @@ export class DatabaseTreeProvider implements vscode.TreeDataProvider<DatabaseTre
       }
       case 'subscription': {
         const item = new vscode.TreeItem(node.sub.name, vscode.TreeItemCollapsibleState.Collapsed);
-        // pulse reads as "actively syncing data" — a wavy heartbeat-like
-        // line, distinct from the parent Subscriptions row's circular
-        // `sync` icon.
-        item.iconPath = new vscode.ThemeIcon('pulse');
-        item.description = `${node.sub.priority ?? DEFAULT_SUBSCRIPTION_PRIORITY} priority`;
-        item.tooltip = new vscode.MarkdownString().appendCodeblock(node.sub.query, 'sql');
+        const priority = node.sub.priority ?? DEFAULT_SUBSCRIPTION_PRIORITY;
+        const priorityLabel = `${priority} sync priority`;
+        item.iconPath = new vscode.ThemeIcon(SUBSCRIPTION_PRIORITY_ICONS[priority]);
+        item.tooltip = new vscode.MarkdownString(priorityLabel).appendCodeblock(node.sub.query, 'sql');
+        item.accessibilityInformation = { label: `${node.sub.name}, ${priorityLabel}` };
         item.contextValue = 'subscription';
         item.id = `sub.${node.databaseId}.${node.sub.id}`;
         // Single-click on the row's label opens the editor; clicking the

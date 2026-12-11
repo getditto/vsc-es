@@ -64,8 +64,8 @@ SELECT * FROM messages WHERE roomId = 'team-engineering'
 ## Creating and managing subscriptions in this extension
 
 The tree shows a **Subscriptions** parent node under each connected
-database. Each subscription row shows its name and priority. Expand
-the row to see its DQL query.
+database. Hover over a subscription's priority icon to see its sync priority
+and DQL query. Expand the row to see the query inline.
 
 ### Create a new subscription
 

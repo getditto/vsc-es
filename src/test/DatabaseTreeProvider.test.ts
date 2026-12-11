@@ -437,7 +437,7 @@ test('getTreeItem(subscriptionsParent): count chip appears only with subscriptio
   assert.equal(empty.label, 'Subscriptions', 'no chip when the store is empty');
 });
 
-test('getTreeItem(subscription): row opens the editor on click and shows the query on hover', async () => {
+test('getTreeItem(subscription): row opens the editor and uses Normal when priority is absent', async () => {
   const { provider } = await activeWorld();
   const node: DatabaseTreeNode = {
     kind: 'subscription', databaseId: '1',
@@ -445,15 +445,32 @@ test('getTreeItem(subscription): row opens the editor on click and shows the que
   };
   const item = provider.getTreeItem(node);
   assert.equal(item.label, 'tasks-all');
-  assert.equal(item.description, 'Normal priority');
-  assert.equal(provider.getTreeItem({ ...node, sub: { ...node.sub, priority: 'High' } }).description, 'High priority');
   assert.equal(item.collapsibleState, vscode.TreeItemCollapsibleState.Collapsed);
   assert.deepEqual(iconOf(item), { id: 'pulse', colorId: undefined });
   assert.equal(item.contextValue, 'subscription');
   assert.equal(item.id, 'sub.1.s1');
   assert.equal(item.command?.command, 'dittoVsce.editSubscription');
   assert.deepEqual(item.command?.arguments, [node]);
-  assert.ok(item.tooltip, 'query markdown tooltip present');
+  assert.ok(item.tooltip instanceof vscode.MarkdownString);
+  assert.match(item.tooltip.value, /^Normal sync priority\b/);
+});
+
+test('getTreeItem(subscription): priority uses an icon, a tooltip, and an accessible label', async () => {
+  const { provider } = await activeWorld();
+  const query = 'SELECT * FROM tasks';
+  for (const [priority, icon] of [['High', 'arrow-up'], ['Normal', 'pulse'], ['Low', 'arrow-down'], ['Bulk', 'archive']] as const) {
+    const item = provider.getTreeItem({
+      kind: 'subscription', databaseId: '1',
+      sub: { id: 's1', name: 'tasks-all', query, priority },
+    });
+    assert.equal(item.label, 'tasks-all');
+    assert.equal(item.description, undefined);
+    assert.deepEqual(iconOf(item), { id: icon, colorId: undefined });
+    assert.ok(item.tooltip instanceof vscode.MarkdownString);
+    assert.ok(item.tooltip.value.startsWith(`${priority} sync priority`));
+    assert.ok(item.tooltip.value.includes(`\`\`\`sql\n${query}\n\`\`\``));
+    assert.equal(item.accessibilityInformation?.label, `tasks-all, ${priority} sync priority`);
+  }
 });
 
 test('getTreeItem(subscriptionQuery): full DQL body leaf with no command', async () => {
