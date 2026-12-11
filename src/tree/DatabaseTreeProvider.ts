@@ -5,6 +5,7 @@ import type { ObserverStore } from '../storage/ObserverStore.js';
 import type { DatabaseTreeNode } from './DatabaseTreeItem.js';
 import type { LifecycleState } from '../ditto/lifecycle-state.js';
 import type { DittoCollection } from '../models/DittoCollection.js';
+import { DEFAULT_SUBSCRIPTION_PRIORITY } from '../models/subscription-priority.js';
 import { describeIndexKeys } from '../ditto/index-builder.js';
 
 /**
@@ -366,6 +367,7 @@ export class DatabaseTreeProvider implements vscode.TreeDataProvider<DatabaseTre
         // line, distinct from the parent Subscriptions row's circular
         // `sync` icon.
         item.iconPath = new vscode.ThemeIcon('pulse');
+        item.description = `${node.sub.priority ?? DEFAULT_SUBSCRIPTION_PRIORITY} priority`;
         item.tooltip = new vscode.MarkdownString().appendCodeblock(node.sub.query, 'sql');
         item.contextValue = 'subscription';
         item.id = `sub.${node.databaseId}.${node.sub.id}`;

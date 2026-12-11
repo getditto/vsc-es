@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import './setup.js';
 import { render, html } from 'lit';
+import type { SubscriptionPriority } from '../../models/subscription-priority.js';
 
 /** The api must exist before the element module runs — `messaging.ts` calls
  *  acquireVsCodeApi() at import time and holds the result. */
@@ -15,11 +16,8 @@ const posted: unknown[] = [];
 await import('../../../webview-ui/subscription/sub-element.js');
 
 /**
- * The subscription name/query editor. `sub.init` seeds the form — the
- * presence of `id` is the only difference between editing an existing
- * subscription and creating a new one, and it is what `sub.save` echoes
- * back. The Save button's disabled state is the validity contract: both
- * fields must have non-whitespace text.
+ * The shared subscription and observer form. `sub.init` seeds the fields.
+ * The subscription editor also sends the current priority.
  */
 
 interface Element extends HTMLElement {
@@ -56,9 +54,9 @@ async function type(
   await el.updateComplete;
 }
 
-function initSub(id: string | undefined, name: string, query: string): void {
+function initSub(id: string | undefined, name: string, query: string, priority?: SubscriptionPriority): void {
   window.dispatchEvent(new MessageEvent('message', {
-    data: { type: 'sub.init', id, name, query },
+    data: { type: 'sub.init', id, name, query, priority },
   }));
 }
 
@@ -86,28 +84,53 @@ test('Sub: sub.init populates the form for an existing subscription', async t =>
   assert.equal(saveButton(el).disabled, false);
 });
 
-test('Sub: Save echoes the id and the current field values', async t => {
+test('Sub: Save sends the selected priority with the current field values', async t => {
   const { el } = await mount(t);
-  initSub('sub-1', 'Tasks sync', 'SELECT * FROM tasks');
+  initSub('sub-1', 'Tasks sync', 'SELECT * FROM tasks', 'Bulk');
   await el.updateComplete;
   await type(el, nameInput(el), 'Renamed');
+  const select = el.shadowRoot!.querySelector('select')!;
+  assert.equal(select.value, 'Bulk');
+  assert.deepEqual(Array.from(select.options, option => option.value), ['High', 'Normal', 'Low', 'Bulk']);
+
+  select.value = 'High';
+  select.dispatchEvent(new Event('change', { bubbles: true }));
+  await el.updateComplete;
 
   saveButton(el).click();
   await el.updateComplete;
   assert.deepEqual(lastPosted(), {
-    type: 'sub.save', id: 'sub-1', name: 'Renamed', query: 'SELECT * FROM tasks',
+    type: 'sub.save', id: 'sub-1', name: 'Renamed', query: 'SELECT * FROM tasks', priority: 'High',
   });
+
+  initSub('sub-2', 'Other tasks', 'SELECT * FROM other_tasks', 'Normal');
+  await el.updateComplete;
+  assert.equal(select.value, 'Normal');
 });
 
 test('Sub: Save for a new subscription posts an undefined id', async t => {
   const { el } = await mount(t);
+  initSub(undefined, '', '', 'Normal');
+  await el.updateComplete;
+  assert.equal(el.shadowRoot!.querySelector('select')!.value, 'Normal');
   await type(el, nameInput(el), 'New sub');
   await type(el, queryInput(el), 'SELECT * FROM c');
 
   saveButton(el).click();
   await el.updateComplete;
   assert.deepEqual(lastPosted(), {
-    type: 'sub.save', id: undefined, name: 'New sub', query: 'SELECT * FROM c',
+    type: 'sub.save', id: undefined, name: 'New sub', query: 'SELECT * FROM c', priority: 'Normal',
+  });
+});
+
+test('Sub: the observer form has no priority field and saves name and query', async t => {
+  const { el } = await mount(t);
+  initSub('obs-1', 'Watch tasks', 'SELECT * FROM tasks');
+  await el.updateComplete;
+  assert.equal(el.shadowRoot!.querySelector('select'), null);
+  saveButton(el).click();
+  assert.deepEqual(lastPosted(), {
+    type: 'sub.save', id: 'obs-1', name: 'Watch tasks', query: 'SELECT * FROM tasks',
   });
 });
 

@@ -203,16 +203,16 @@ still require manual verification.
 
 **Add:**
 1. Hover over `Subscriptions` in the tree; click the `＋` button.
-2. Enter Name = "tasks-all", Query = `SELECT * FROM tasks`. Click Save.
+2. Confirm Sync priority defaults to Normal. Enter Name = "tasks-all" and Query = `SELECT * FROM tasks`. Choose High and click Save.
 
 **Expected:**
 - Toast "Saved subscription 'tasks-all'." appears.
-- Tree shows `tasks-all   SELECT * FROM tasks` as a leaf under `Subscriptions`.
+- The `tasks-all` row under `Subscriptions` shows `High priority`. Expand it to see `SELECT * FROM tasks`.
 
 **Edit:**
-3. Right-click the leaf → "Edit Subscription".
-4. Change Name to "tasks-renamed". Save.
-5. Tree leaf updates.
+3. Right-click the row and choose **Edit Subscription**. Confirm the editor shows High.
+4. Change Name to "tasks-renamed" and choose Bulk. Save.
+5. The row updates to `tasks-renamed` with `Bulk priority` while the connection stays active. Open an observer editor and confirm it has name and query fields only.
 
 **Delete:**
 6. Right-click → "Delete Subscription" → confirm.
@@ -229,6 +229,7 @@ still require manual verification.
 **Expected:**
 - Status dot transitions through `◐` to `●`.
 - The subscription leaves remain visible after reconnect.
+- Reopen a subscription with a saved priority and verify the editor and tree still show that priority. A subscription saved before 0.98.0 shows Normal.
 - Output panel does not show any "Failed to register subscription" messages.
 - (Optional) If you have another Ditto peer (your SwiftUI app) inserting into the subscribed collection, verify the data syncs into the VS Code Ditto instance — there's no inline collection viewer in the POC, but you can confirm via the presence observer activity in Output if your SDK build emits that level of logging at `debug` log level.
 

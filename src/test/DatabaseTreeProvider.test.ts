@@ -445,6 +445,8 @@ test('getTreeItem(subscription): row opens the editor on click and shows the que
   };
   const item = provider.getTreeItem(node);
   assert.equal(item.label, 'tasks-all');
+  assert.equal(item.description, 'Normal priority');
+  assert.equal(provider.getTreeItem({ ...node, sub: { ...node.sub, priority: 'High' } }).description, 'High priority');
   assert.equal(item.collapsibleState, vscode.TreeItemCollapsibleState.Collapsed);
   assert.deepEqual(iconOf(item), { id: 'pulse', colorId: undefined });
   assert.equal(item.contextValue, 'subscription');

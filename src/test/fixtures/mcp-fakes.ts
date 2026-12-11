@@ -16,6 +16,7 @@ import { SystemMetricsHub } from '../../ditto/SystemMetricsHub.js';
 import type { LogAnalyzerService } from '../../logAnalyzer/LogAnalyzerService.js';
 import type { PeerListSnapshot, StoredDittoConfig } from '../../models/DittoConfig.js';
 import { newConfig } from '../../models/DittoConfig.js';
+import { DEFAULT_SUBSCRIPTION_PRIORITY, type SubscriptionPriority } from '../../models/subscription-priority.js';
 
 export function makeMemoryMemento(initial: Record<string, unknown> = {}): MementoLike & { data: Map<string, unknown> } {
   const data = new Map<string, unknown>(Object.entries(initial));
@@ -100,7 +101,7 @@ export interface FakeManagerState {
   toggleSyncCalls: number;
   appliedTransports: { isLanEnabled: boolean; isBluetoothLeEnabled: boolean; isAwdlEnabled: boolean }[];
   executeCalls: { query: string; args?: Record<string, unknown> }[];
-  registeredSubscriptions: { id: string; query: string }[];
+  registeredSubscriptions: { id: string; query: string; priority: SubscriptionPriority }[];
   cancelledSubscriptions: string[];
   /** Scripted observer firehose for watch_query tests: when set, the fake
    *  returns a handle and hands the callback back for manual driving. */
@@ -189,8 +190,8 @@ export function makeFakeManager(partial: Partial<FakeManagerState> = {}): DittoM
       const r = await state.execute(`SELECT * FROM ${collectionExpr}`);
       return { documentCount: r.rows.length, totalBytes: r.rows.length * 10 };
     },
-    registerSubscription: (id: string, query: string) => {
-      state.registeredSubscriptions.push({ id, query });
+    registerSubscription: (id: string, query: string, priority: SubscriptionPriority = DEFAULT_SUBSCRIPTION_PRIORITY) => {
+      state.registeredSubscriptions.push({ id, query, priority });
     },
     cancelSubscription: (id: string) => {
       state.cancelledSubscriptions.push(id);

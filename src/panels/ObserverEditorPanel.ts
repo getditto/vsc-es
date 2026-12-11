@@ -9,10 +9,9 @@ import { ObserverPanel } from './ObserverPanel.js';
 import { randomId } from '../util/id.js';
 
 /** Editor for creating/renaming an observer. Reuses the existing
- *  subscription-form webview bundle (`subscription.js`) because the
- *  form fields are identical — name + DQL query. The IPC contract
- *  also reuses `SubIn`/`SubOut`; we just save to `ObserverStore`
- *  on `sub.save` instead of `SubscriptionStore`. */
+ *  subscription-form webview bundle (`subscription.js`) for the name
+ *  and DQL query fields. The init payload omits the sync priority,
+ *  and `sub.save` persists the observer in `ObserverStore`. */
 export class ObserverEditorPanel {
   private static current: ObserverEditorPanel | undefined;
 

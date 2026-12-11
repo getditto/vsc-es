@@ -6,6 +6,7 @@ import { tool, type ToolDef } from './define-tool.js';
 import type { McpToolContext } from './context.js';
 import { isSelectStatement } from '../ditto/QueryProfileParser.js';
 import { randomId } from '../util/id.js';
+import { SUBSCRIPTION_PRIORITIES, type SubscriptionPriority } from '../models/subscription-priority.js';
 
 /**
  * Sync subscription definitions (SubscriptionStore) + live registration on
@@ -16,7 +17,7 @@ import { randomId } from '../util/id.js';
  */
 
 interface ListArgs { database?: string }
-interface AddArgs { name: string; query: string; database?: string }
+interface AddArgs { name: string; query: string; priority?: SubscriptionPriority; database?: string }
 interface RemoveArgs { id: string; database?: string }
 
 function listSubscriptions(ctx: McpToolContext, args: ListArgs): Promise<CallToolResult> {
@@ -37,12 +38,17 @@ async function addSubscription(ctx: McpToolContext, args: AddArgs): Promise<Call
   }
   // randomId(16) = 32 hex chars, matching ids the Subscription Editor panel
   // mints — an agent diffing MCP-created and UI-created rows can't tell.
-  const sub = { id: randomId(16), name: args.name.trim() || args.query.slice(0, 60), query: args.query };
+  const sub = {
+    id: randomId(16),
+    name: args.name.trim() || args.query.slice(0, 60),
+    query: args.query,
+    ...(args.priority === undefined ? {} : { priority: args.priority }),
+  };
   await ctx.subscriptionStore.save(cfg.id, sub);
   const activeId = ctx.manager.getActiveConfigId();
   if (activeId === cfg.id) {
     try {
-      ctx.manager.registerSubscription(sub.id, sub.query);
+      ctx.manager.registerSubscription(sub.id, sub.query, sub.priority);
     } catch (e) {
       return err(`Persisted, but live registration failed: ${e instanceof Error ? e.message : String(e)}`);
     }
@@ -72,7 +78,8 @@ export const subscriptionTools: ToolDef[] = [
     name: 'list_subscriptions',
     description:
       'List sync subscription definitions for a database (default: the active connection). ' +
-      'Definitions persist; the live registration exists only while that connection is active.',
+      'Definitions persist; the live registration exists only while that connection is active. ' +
+      'A missing priority means Normal.',
     schema: { database: z.string().min(1).optional().describe('Connection id or name; default: active.') },
     handler: (ctx, args: ListArgs) => listSubscriptions(ctx, args),
   }),
@@ -85,6 +92,7 @@ export const subscriptionTools: ToolDef[] = [
     schema: {
       name: z.string().min(1).describe('Human-readable label.'),
       query: z.string().min(1).describe('DQL SELECT statement.'),
+      priority: z.enum(SUBSCRIPTION_PRIORITIES).optional().describe('Priority for incoming document changes. Default: Normal.'),
       database: z.string().min(1).optional().describe('Connection id or name; default: active.'),
     },
     handler: (ctx, args: AddArgs) => addSubscription(ctx, args),

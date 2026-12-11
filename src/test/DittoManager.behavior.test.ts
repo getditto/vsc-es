@@ -6,9 +6,9 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import * as vscode from 'vscode';
-import { Ditto, DittoConfig, Logger as DittoLogger } from '@dittolive/ditto';
+import { Ditto, DittoConfig, Logger as DittoLogger, type SyncSubscription } from '@dittolive/ditto';
 import { DittoManager } from '../ditto/DittoManager.js';
-import type { StoredDittoConfig, SecretSet } from '../models/DittoConfig.js';
+import type { StoredDittoConfig, SecretSet, StoredSubscription } from '../models/DittoConfig.js';
 import type { Logger, LogContext } from '../logging/types.js';
 
 /**
@@ -123,7 +123,7 @@ interface ManagerInternals {
     ditto: Ditto;
     presenceObserver?: { stop?: () => void } | undefined;
     logObservers?: { dispose(): void } | undefined;
-    subscriptionHandles: Map<string, { close: () => Promise<void> }>;
+    subscriptionHandles: Map<string, SyncSubscription>;
     presenceCoalesceTimer?: NodeJS.Timeout | undefined;
   } | null;
   syncState: 'active' | 'idle';
@@ -388,6 +388,41 @@ test('registerSubscription dedupes by id; cancelSubscription cancels the handle 
   mgr.cancelSubscription('s1');
   assert.deepEqual(cancellations, ['SELECT * FROM a']);
   assert.equal(session.subscriptionHandles.size, 0);
+});
+
+test('connect restores subscription priorities and a live replacement changes the SDK priority', async t => {
+  const dir = tmpdir();
+  const cfg = makeConfig();
+  const mgr = new DittoManager(contextIn(dir), recordingLogger().logger);
+  t.after(async () => {
+    await mgr.disconnect();
+    removeSdkTempDir(dir);
+  });
+  const open = Ditto.open.bind(Ditto);
+  t.mock.method(Ditto, 'open', async (config: DittoConfig) => {
+    const ditto = await open(config);
+    ditto.sync.start = () => {};
+    return ditto;
+  });
+
+  const prioritized: StoredSubscription = { id: 'cars', name: 'Cars', query: 'SELECT * FROM cars', priority: 'High' };
+  const legacy: StoredSubscription = { id: 'trucks', name: 'Trucks', query: 'SELECT * FROM trucks' };
+  const handles = () => internals(mgr).session!.subscriptionHandles;
+
+  await mgr.connect(cfg, NO_SECRETS, [prioritized, legacy]);
+  const original = handles().get(prioritized.id)!;
+  assert.equal(original.priority, 'High');
+  assert.equal(handles().get(legacy.id)?.priority, 'Normal');
+
+  mgr.cancelSubscription(prioritized.id);
+  mgr.registerSubscription(prioritized.id, prioritized.query, 'Bulk');
+  assert.equal(original.isCancelled, true);
+  assert.equal(handles().get(prioritized.id)?.priority, 'Bulk');
+
+  await mgr.disconnect();
+  await mgr.connect(cfg, NO_SECRETS, [{ ...prioritized, priority: 'Bulk' }, legacy]);
+  assert.equal(handles().get(prioritized.id)?.priority, 'Bulk');
+  assert.equal(handles().get(legacy.id)?.priority, 'Normal');
 });
 
 test('disconnect cancels live subscription handles and fires presence + sync + status', async t => {

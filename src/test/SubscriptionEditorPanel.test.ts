@@ -5,6 +5,7 @@ import { SubscriptionEditorPanel } from '../panels/SubscriptionEditorPanel.js';
 import type { DittoManager } from '../ditto/DittoManager.js';
 import type { SubscriptionStore } from '../storage/SubscriptionStore.js';
 import type { StoredSubscription } from '../models/DittoConfig.js';
+import type { SubscriptionPriority } from '../models/subscription-priority.js';
 import type { InspectorController } from '../inspector/InspectorController.js';
 import type { Logger, LogContext } from '../logging/types.js';
 
@@ -78,7 +79,7 @@ function fakeSubs(over: Partial<SubStoreFake> = {}): { subs: SubscriptionStore; 
 interface ManagerFake {
   activeConfigId: string | null;
   cancelled: string[];
-  registered: { id: string; query: string }[];
+  registered: { id: string; query: string; priority: SubscriptionPriority }[];
   /** When set, registerSubscription throws Error(message) — as the real
    *  manager does for invalid DQL (SDK `query/invalid`). */
   failRegisterWith: string | null;
@@ -89,9 +90,9 @@ function fakeManager(over: Partial<ManagerFake> = {}): { manager: DittoManager; 
   const manager = {
     getActiveConfigId: () => fake.activeConfigId,
     cancelSubscription: (id: string) => { fake.cancelled.push(id); },
-    registerSubscription: (id: string, query: string) => {
+    registerSubscription: (id: string, query: string, priority: SubscriptionPriority) => {
       if (fake.failRegisterWith) { throw new Error(fake.failRegisterWith); }
-      fake.registered.push({ id, query });
+      fake.registered.push({ id, query, priority });
     },
   } as unknown as DittoManager;
   return { manager, fake };
@@ -149,22 +150,23 @@ test('a new subscription inits with empty fields and the New Subscription title'
   assert.equal(panel.title, 'New Subscription');
   await settled(panel);
   const inits = panel.webview.posted.filter(m => (m as { type: string }).type === 'sub.init') as {
-    id?: string; name: string; query: string;
+    id?: string; name: string; query: string; priority: string;
   }[];
   assert.equal(inits.length, 1);
   assert.equal(inits[0]!.id, undefined, 'no id yet — the host assigns one on save');
   assert.equal(inits[0]!.name, '');
   assert.equal(inits[0]!.query, '');
+  assert.equal(inits[0]!.priority, 'Normal');
 });
 
-test('an existing subscription inits with its id, name, and query', async () => {
+test('an existing subscription saved without priority opens as Normal', async () => {
   const { panel } = showEditor({ existing: EXISTING });
   assert.equal(panel.title, 'Edit Subscription — cars');
   await settled(panel);
   const inits = panel.webview.posted.filter(m => (m as { type: string }).type === 'sub.init') as {
     id?: string; name: string; query: string;
   }[];
-  assert.deepEqual(inits[0], { type: 'sub.init', id: 'sub-1', name: 'cars', query: 'SELECT * FROM cars' });
+  assert.deepEqual(inits[0], { type: 'sub.init', id: 'sub-1', name: 'cars', query: 'SELECT * FROM cars', priority: 'Normal' });
 });
 
 test('focusing the panel activates the Inspector for subscriptions', async () => {
@@ -177,7 +179,7 @@ test('show() again for the same database reveals and re-inits the existing panel
   const first = showEditor({ existing: EXISTING });
   await settled(first.panel);
 
-  const other: StoredSubscription = { id: 'sub-2', name: 'trucks', query: 'SELECT * FROM trucks' };
+  const other: StoredSubscription = { id: 'sub-2', name: 'trucks', query: 'SELECT * FROM trucks', priority: 'Bulk' };
   const s = fakeSubs();
   const m = fakeManager();
   SubscriptionEditorPanel.show(fakeContext(), s.subs, m.manager, DB_ID, fakeInspector().inspector, recordingLogger().logger, other);
@@ -185,9 +187,10 @@ test('show() again for the same database reveals and re-inits the existing panel
   assert.equal(stub.createdWebviewPanels.length, 1, 'no second panel for the same database');
   assert.equal(first.panel.revealCount, 1);
   const inits = first.panel.webview.posted.filter(msg => (msg as { type: string }).type === 'sub.init') as {
-    id?: string; name: string;
+    id?: string; name: string; priority: string;
   }[];
   assert.equal(inits[inits.length - 1]!.id, 'sub-2', 're-inited with the newly-requested subscription');
+  assert.equal(inits[inits.length - 1]!.priority, 'Bulk');
 });
 
 // ─── Save: validation ──────────────────────────────────────────
@@ -198,11 +201,13 @@ test('save with a blank name or query is refused before touching the store', asy
 
   panel.fireMessage({ type: 'sub.save', name: '   ', query: 'SELECT * FROM cars' });
   panel.fireMessage({ type: 'sub.save', name: 'cars', query: '  ' });
-  await waitFor(() => stub.window.shownErrors.length === 2);
+  panel.fireMessage({ type: 'sub.save', name: 'cars', query: 'SELECT * FROM cars', priority: 'Invalid' });
+  await waitFor(() => stub.window.shownErrors.length === 3);
 
   assert.deepEqual(stub.window.shownErrors, [
     'Name and query are required.',
     'Name and query are required.',
+    'Choose a valid subscription priority.',
   ]);
   assert.deepEqual(subs.saved, [], 'nothing persisted');
   assert.deepEqual(manager.registered, [], 'nothing registered');
@@ -223,38 +228,40 @@ test('saving a new subscription assigns an id, trims fields, and registers live'
   const saved = subs.saved[0]!.sub;
   assert.equal(saved.name, 'cars', 'name is trimmed');
   assert.equal(saved.query, 'SELECT * FROM cars', 'query is trimmed');
+  assert.equal(saved.priority, 'Normal');
   assert.ok(typeof saved.id === 'string' && /^[0-9a-f]{32}$/.test(saved.id), 'a fresh 16-byte hex id was assigned');
 
-  // The database is active: the live registration is replaced atomically.
+  // The database is active, so the saved subscription is registered now.
   assert.deepEqual(manager.cancelled, [saved.id]);
-  assert.deepEqual(manager.registered, [{ id: saved.id, query: 'SELECT * FROM cars' }]);
+  assert.deepEqual(manager.registered, [{ id: saved.id, query: 'SELECT * FROM cars', priority: 'Normal' }]);
 
   assert.deepEqual(stub.window.shownInfos, ['Saved subscription "cars".']);
   assert.equal(panel.disposed, true, 'the editor closes after a successful save');
 });
 
-test('saving an existing subscription keeps its id and replaces the live registration', async () => {
+test('editing only the priority keeps the id and replaces the live registration', async () => {
   const { panel, subs, manager } = showEditor({ existing: EXISTING });
   await settled(panel);
 
-  panel.fireMessage({ type: 'sub.save', id: EXISTING.id, name: 'cars', query: 'SELECT * FROM cars WHERE make = :make' });
+  panel.fireMessage({ type: 'sub.save', ...EXISTING, priority: 'Low' });
   await waitFor(() => stub.window.shownInfos.length > 0);
 
   assert.deepEqual(subs.saved.map(s => s.sub), [
-    { id: 'sub-1', name: 'cars', query: 'SELECT * FROM cars WHERE make = :make' },
+    { ...EXISTING, priority: 'Low' },
   ]);
   assert.deepEqual(manager.cancelled, ['sub-1']);
-  assert.deepEqual(manager.registered, [{ id: 'sub-1', query: 'SELECT * FROM cars WHERE make = :make' }]);
+  assert.deepEqual(manager.registered, [{ id: 'sub-1', query: 'SELECT * FROM cars', priority: 'Low' }]);
 });
 
 test('saving while the database is not active persists without touching the SDK', async () => {
   const { panel, subs, manager } = showEditor({ manager: { activeConfigId: 'some-other-db' } });
   await settled(panel);
 
-  panel.fireMessage({ type: 'sub.save', name: 'cars', query: 'SELECT * FROM cars' });
+  panel.fireMessage({ type: 'sub.save', name: 'cars', query: 'SELECT * FROM cars', priority: 'Bulk' });
   await waitFor(() => stub.window.shownInfos.length > 0);
 
   assert.equal(subs.saved.length, 1, 'still persisted');
+  assert.equal(subs.saved[0]!.sub.priority, 'Bulk');
   assert.deepEqual(manager.cancelled, [], 'no live registration to replace');
   assert.deepEqual(manager.registered, [], 'nothing registered against another session');
 });

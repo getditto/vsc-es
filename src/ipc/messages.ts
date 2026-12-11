@@ -13,6 +13,7 @@ import type { QueryHistoryEntry } from '../storage/QueryHistoryStore.js';
 import type { QueryFavoriteEntry } from '../storage/QueryFavoritesStore.js';
 import type { ImportableSubscription } from '../ditto/import-subscription-parser.js';
 import type { ObserverEvent } from '../ditto/ObserverEventStore.js';
+import type { SubscriptionPriority } from '../models/subscription-priority.js';
 
 // ─── Welcome / first-run onboarding panel ──────────────────────
 /** Webview → host. The panel signals readiness after its listener attaches.
@@ -47,11 +48,12 @@ export type EditorOut =
 
 // ─── Subscription editor panel ─────────────────────────────────
 export type SubIn =
-  | { type: 'sub.save'; id?: string; name: string; query: string }
+  | { type: 'sub.save'; id?: string | undefined; name: string; query: string; priority?: SubscriptionPriority }
   | { type: 'sub.cancel' };
 
+/** The observer editor reuses this form and omits the sync priority. */
 export type SubOut =
-  | { type: 'sub.init'; id?: string | undefined; name: string; query: string };
+  | { type: 'sub.init'; id?: string | undefined; name: string; query: string; priority?: SubscriptionPriority };
 
 // ─── Import Subscriptions from Server panel ────────────────────
 export type ImportSubsIn =
