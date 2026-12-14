@@ -1,6 +1,6 @@
 # Per-repo caller workflow for automated security patching.
 # The reusable workflow lives in getditto/sec-tools-public.
-name: 'Security Dependency Update (OpenAI)'
+name: 'Security Dependency Update (Casper)'
 on:
   workflow_dispatch:
     inputs:
@@ -34,7 +34,7 @@ permissions:
   pull-requests: write
 jobs:
   forward-to-sec-tools-public:
-    uses: getditto/sec-tools-public/.github/workflows/security-update-openai.yml@a7bf06a662683f43b7864ca7c9a62eab59b35fb3
+    uses: getditto/sec-tools-public/.github/workflows/security-update-openai.yml@main
     with:
       ecosystem: ${{ inputs.ecosystem }}
       alerts: ${{ inputs.alerts }}
@@ -44,5 +44,5 @@ jobs:
       target_branch: ${{ inputs.target_branch }}
       pr_labels: ''
     secrets:
-      SEC_OPENAI_KEY: ${{ secrets.SEC_OPENAI_KEY }}
+      SEC_CASPER_KEY: ${{ secrets.SEC_CASPER_KEY }}
       GH_TOKEN_SECURITY_PATCHES: ${{ secrets.GH_TOKEN_SECURITY_PATCHES }}
