@@ -652,6 +652,7 @@
     "markdown-it@^15.0.0": {
       "linkify-it": "6.1.0"
     },
+    "parse5": "8.1.1",
     "qs": "6.16.1",
     "serialize-javascript": "^7.0.5",
     "tmp": "0.2.7",
